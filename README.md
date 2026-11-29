@@ -25,3 +25,9 @@ A swipeable, full-screen quote app. Choose from 12 belief systems and get a new 
 `src/` app code · `public/` web app files · `scripts/` build · `tests/` · `docs/`
 
 See [docs/MOBILE.md](docs/MOBILE.md) for phones and [docs/SOURCES.md](docs/SOURCES.md) for **unfinished quote verification**.
+
+## Download for Android (test version)
+
+**[Download the APK](https://github.com/AbdurahmanHanifff/Daily-Quotes/releases/download/v2.0.0-test/Daily-Quotes-test.apk)** · [release notes](https://github.com/AbdurahmanHanifff/Daily-Quotes/releases/tag/v2.0.0-test)
+
+This is a debug build that has not been tried on a real phone, and many quotes are [still unchecked](docs/SOURCES.md).
