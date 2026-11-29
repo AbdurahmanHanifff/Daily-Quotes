@@ -30,4 +30,4 @@ See [docs/MOBILE.md](docs/MOBILE.md) for phones and [docs/SOURCES.md](docs/SOURC
 
 **[Download the APK](https://github.com/AbdurahmanHanifff/Daily-Quotes/releases/download/v2.0.0-test/Daily-Quotes-test.apk)** · [release notes](https://github.com/AbdurahmanHanifff/Daily-Quotes/releases/tag/v2.0.0-test)
 
-This is a debug build that has not been tried on a real phone, and many quotes are [still unchecked](docs/SOURCES.md).
+The links work once the `v2.0.0-test` release exists and its build has finished. This is a debug build that has not been tried on a real phone, and many quotes are [still unchecked](docs/SOURCES.md).

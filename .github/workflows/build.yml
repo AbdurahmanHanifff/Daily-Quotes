@@ -59,7 +59,7 @@ jobs:
       - uses: actions/download-artifact@v5
         with: { name: quote-feed-debug-apk }
       - run: mv app-debug.apk Daily-Quotes-test.apk
-      - name: Create the pre-release
+      - name: Attach the APK to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -72,4 +72,8 @@ jobs:
           - Many quotes and references have not been checked yet. See `docs/SOURCES.md` before relying on or sharing them.
           - A later test build may not install over this one. Back up in Settings first, because uninstalling removes your data.
           NOTES
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" Daily-Quotes-test.apk --repo "$GITHUB_REPOSITORY" --clobber
+            exit 0
+          fi
           gh release create "$GITHUB_REF_NAME" Daily-Quotes-test.apk --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Daily Quotes $GITHUB_REF_NAME (Android test)" --notes-file notes.md
