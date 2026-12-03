@@ -1,6 +1,6 @@
 {
   "name": "daily-quote-feed",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "A swipeable daily quote app for web, Android and iPhone",
   "scripts": {
@@ -13,6 +13,7 @@
   "dependencies": {
     "@capacitor/android": "8.6.3",
     "@capacitor/app": "8.1.2",
+    "@capacitor/browser": "8.0.5",
     "@capacitor/core": "8.6.3",
     "@capacitor/filesystem": "8.1.5",
     "@capacitor/ios": "8.6.3",

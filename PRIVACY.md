@@ -8,5 +8,6 @@ _Draft. Add the publisher's name, a contact address and a date before publishing
 - The claude.ai version stores this data in a private per-account space in the page's database, under Anthropic's terms.
 - A web host serving the standalone web version may keep ordinary server logs, such as IP addresses.
 - Data leaves the app only when you copy, share or back it up.
+- In the Android app, Settings > Check for updates asks GitHub for the newest release when you tap it. GitHub sees the usual connection details, such as your IP address. Nothing is sent automatically.
 - Reminders are scheduled on your phone. No push notification server is used.
 - Retention and deletion: data stays until you use Settings > Erase all my data, or remove the app or its site data. Delete exported backups yourself.

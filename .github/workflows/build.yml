@@ -1,10 +1,14 @@
 name: Build and test
+# Every push to main is tested, built, and published as the newest release with the Android APK attached.
 on:
   push:
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -14,7 +18,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: npm test
-      - run: REQUIRE_NATIVE=1 npm run build
+      - run: REQUIRE_NATIVE=1 BUILD_NUMBER=${{ github.run_number }} npm run build
       - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: node tests/e2e.js
       - uses: actions/upload-artifact@v4
@@ -22,6 +26,8 @@ jobs:
   android:
     needs: test
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -29,12 +35,34 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci
-      - run: REQUIRE_NATIVE=1 npm run build
-      - run: npx cap add android && npx cap sync android
-      - run: ./gradlew assembleDebug
+      - run: REQUIRE_NATIVE=1 BUILD_NUMBER=${{ github.run_number }} npm run build
+      - run: npx cap sync android
+      - run: ./gradlew assembleRelease -PbuildNumber=${{ github.run_number }} --no-daemon
         working-directory: android
+      - name: Check the APK is signed
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | head -5
       - uses: actions/upload-artifact@v4
-        with: { name: quote-feed-debug-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
+        with: { name: quote-feed-apk, path: android/app/build/outputs/apk/release/app-release.apk }
+      - name: Publish the APK under Releases
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk Daily-Quotes.apk
+          {
+            git log -1 --pretty=%s
+            echo
+            echo "Android test build ${{ github.run_number }}. Download Daily-Quotes.apk under Assets and open it on your phone. In the app, Settings > Check for updates installs newer builds over this one."
+            echo
+            echo "Not a Play Store release. Not tried on every phone. Many quotes are not yet checked: see docs/SOURCES.md."
+          } > notes.txt
+          gh release create "v2.1-test.${{ github.run_number }}" Daily-Quotes.apk \
+            --target "${{ github.sha }}" \
+            --title "Daily Quotes 2.1 (test build ${{ github.run_number }})" \
+            --notes-file notes.txt \
+            --latest
   ios:
     needs: test
     runs-on: macos-15
@@ -48,32 +76,3 @@ jobs:
       - run: npx cap add ios && npx cap sync ios
       - name: Compile for the simulator (no signing)
         run: xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
-  release:
-    # Runs only for version tags: attaches the test APK to a pre-release.
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [android, ios]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v5
-        with: { name: quote-feed-debug-apk }
-      - run: mv app-debug.apk Daily-Quotes-test.apk
-      - name: Attach the APK to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cat > notes.md <<'NOTES'
-          **Test version for Android. Not a finished release.**
-
-          Download `Daily-Quotes-test.apk` under **Assets**, open it on your phone and allow the install if asked.
-
-          - This is a debug build. It has not been tried on a real phone, including reminders.
-          - Many quotes and references have not been checked yet. See `docs/SOURCES.md` before relying on or sharing them.
-          - A later test build may not install over this one. Back up in Settings first, because uninstalling removes your data.
-          NOTES
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" Daily-Quotes-test.apk --repo "$GITHUB_REPOSITORY" --clobber
-            exit 0
-          fi
-          gh release create "$GITHUB_REF_NAME" Daily-Quotes-test.apk --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Daily Quotes $GITHUB_REF_NAME (Android test)" --notes-file notes.md

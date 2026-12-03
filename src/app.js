@@ -12,9 +12,10 @@ const $ = s => document.querySelector(s);
 const feed = $('#feed'), searchBox = $('#search');
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 
-const fresh = () => ({ seed: Math.floor(Math.random() * 1e9), beliefs: [], saved: {}, written: {}, streak: null, settings: { size: '1', remind: false, remindAt: '08:00' } });
+const fresh = () => ({ seed: Math.floor(Math.random() * 1e9), beliefs: [], saved: {}, written: {}, streak: null, aff: { day: '', w: {} }, settings: { size: '1', remind: false, remindAt: '08:00', voice: false } });
 const freshPos = () => ({ tab: 'fy', day: '', ids: {}, at: 0 });
 let st = fresh(), pos = freshPos();
+let rounds = 1, auto = false, elapsed = 0, needed = 0, holding = false, manualPause = false, tickT = null;
 let col = null, downloads = null, tab = 'fy', list = [], index = 0, editing = null, restoring = false, shownDay = '', ready = false;
 const term = { saved: '', written: '' };
 let chip = '';
@@ -37,7 +38,7 @@ function push(id, make) {
     .then(() => { const d = make(); return d ? col.doc(id).set(d) : col.doc(id).delete(); })
     .catch(() => toast("Couldn't sync. Kept on this device only."));
 }
-const pushProfile = () => push('profile', () => JSON.parse(JSON.stringify({ seed: st.seed, saved: st.saved, beliefs: st.beliefs, streak: st.streak, settings: st.settings })));
+const pushProfile = () => push('profile', () => JSON.parse(JSON.stringify({ seed: st.seed, saved: st.saved, beliefs: st.beliefs, streak: st.streak, aff: st.aff, settings: st.settings })));
 const pushWritten = id => push(id, () => st.written[id] || null);
 let posT;
 function pushPos() { pos.at = Date.now(); localSave(); clearTimeout(posT); posT = setTimeout(flushPos, 900); }
@@ -50,13 +51,18 @@ const mine = () => Object.values(st.written).sort((a, b) => b.created - a.create
 const find = id => Object.prototype.hasOwnProperty.call(st.written, id) ? { ...st.written[id], beliefName: NAME.yours } : BY_ID.get(id);
 const savedList = () => Object.entries(st.saved).sort((a, b) => b[1] - a[1]).map(e => find(e[0])).filter(Boolean);
 function items() {
-  if (tab === 'fy') return Core.forYou(pool(), st.seed, Core.dayNumber(new Date()));
+  if (tab === 'fy') return Core.feedRounds(pool(), st.seed, Core.dayNumber(new Date()), rounds, affinityNow());
   return Core.search(tab === 'written' ? mine() : savedList(), term[tab], tab === 'saved' ? chip : '');
+}
+/* Which belief systems you save from. Frozen for the day so the feed does not reorder while you scroll. */
+function affinityNow() {
+  if (!st.aff || st.aff.day !== dayKey()) { st.aff = { day: dayKey(), w: Core.affinity(Object.keys(st.saved).map(id => (find(id) || {}).belief)) }; pushProfile(); }
+  return st.aff.w;
 }
 const filtering = () => tab !== 'fy' && (term[tab] || (tab === 'saved' && chip));
 
 /* ---------- actions ---------- */
-const ICONS = { save: 'M6 3h12v18l-6-4-6 4z', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', share: 'M12 3v12M7 8l5-5 5 5M5 13v8h14v-8', listen: 'M4 9v6h4l5 4V5L8 9zM17 8c2 2 2 6 0 8', edit: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3', del: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13' };
+const ICONS = { save: 'M12 21s-7.5-4.6-9.5-9.2C1.2 8.7 3 5.5 6.3 5.5c2.1 0 3.9 1.2 5.7 3.3 1.8-2.1 3.6-3.3 5.7-3.3 3.3 0 5.1 3.2 3.8 6.3C19.5 16.4 12 21 12 21z', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', share: 'M12 3v12M7 8l5-5 5 5M5 13v8h14v-8', listen: 'M4 9v6h4l5 4V5L8 9zM17 8c2 2 2 6 0 8', edit: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3', del: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13' };
 function action(name, label, fn) {
   const b = el('button'); b.type = 'button'; b.dataset.a = name; const i = el('i');
   i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[name] + '"/></svg>';
@@ -123,7 +129,8 @@ function card(q, i) {
   const c = el('section', 'card'); c.dataset.id = q.id;
   c.style.setProperty('--g', 'linear-gradient(165deg,' + (COLOR[q.belief] || '#6a4310') + ',#10141c 94%)');
   const inner = el('div', 'inner'), isToday = tab === 'fy' && i === 0;
-  inner.append(el('span', 'tag' + (isToday ? ' today' : ''), isToday ? "Today's quote · " + q.beliefName : q.beliefName));
+  const per = tab === 'fy' ? pool().length : 0, round = per ? Math.floor(i / per) : 0;
+  inner.append(el('span', 'tag' + (isToday ? ' today' : ''), isToday ? "Today's quote · " + q.beliefName : q.beliefName + (round ? ' · round ' + (round + 1) : '')));
   inner.append(el('blockquote', q.text.length > 120 ? 'long' : '', q.text), el('p', 'by', q.by));
   if (citation(q)) inner.append(el('p', 'src', citation(q)));
   const rail = el('div', 'rail'), s = action('save', 'Save', b => toggleSave(q.id, b)); paintSave(s, q.id);
@@ -136,7 +143,6 @@ function card(q, i) {
       render(next); toast('Quote deleted');
     }));
   } else if (window.speechSynthesis) rail.append(action('listen', 'Listen', () => listen(q)));
-  inner.ondblclick = () => { if (!st.saved[q.id]) toggleSave(q.id, s); };
   c.append(inner, rail); return c;
 }
 function counts() {
@@ -153,10 +159,10 @@ function chips() {
     b.onclick = () => { chip = id; render(); }; return b;
   }));
 }
-function status() { $('#count').textContent = list.length ? (index + 1) + ' of ' + list.length : ''; $('#prev').disabled = index <= 0; $('#next').disabled = index >= list.length - 1; }
+function status() { $('#count').textContent = !list.length ? '' : tab === 'fy' ? 'Quote ' + (index + 1) : (index + 1) + ' of ' + list.length; $('#prev').disabled = index <= 0; $('#next').disabled = tab !== 'fy' && index >= list.length - 1; }
 function remember() {
   if (!ready || !list[index] || filtering()) return;
-  pos.ids[tab] = list[index].id; if (tab === 'fy') pos.day = dayKey(); pos.tab = tab; pushPos();
+  pos.ids[tab] = list[index].id; if (tab === 'fy') { pos.day = dayKey(); pos.fi = index; } pos.tab = tab; pushPos();
 }
 function empty() {
   const c = el('section', 'card empty'), f = filtering();
@@ -166,19 +172,31 @@ function empty() {
   return c;
 }
 function render(targetId) {
-  restoring = true; shownDay = dayKey();
+  restoring = true; shownDay = dayKey(); rounds = 1;
   searchBox.hidden = tab === 'fy';
   if (tab !== 'fy') { searchBox.placeholder = 'Search your ' + tab + ' quotes'; if (searchBox.value !== term[tab]) searchBox.value = term[tab]; }
-  chips(); list = items(); counts();
-  feed.replaceChildren(...(list.length ? list.map(card) : [empty()]));
+  chips();
   let want = targetId;
   /* A new day opens For You on the new daily quote; otherwise every tab resumes where it was left. */
   if (!want && !(tab === 'fy' && pos.day !== dayKey()) && !filtering()) want = pos.ids[tab];
+  const resume = tab === 'fy' && want && !targetId && Number.isInteger(pos.fi) && pos.fi > 0;
+  if (resume) rounds = Math.min(2000, Math.floor(pos.fi / (pool().length || 1)) + 1);
+  list = items(); counts();
+  feed.replaceChildren(...(list.length ? list.map(card) : [empty()]));
   index = Math.max(0, list.findIndex(q => q.id === want));
-  feed.scrollTop = index * feed.clientHeight; status();
-  requestAnimationFrame(() => { feed.scrollTop = index * feed.clientHeight; restoring = false; remember(); });
+  if (resume && list[pos.fi] && list[pos.fi].id === want) index = pos.fi;
+  feed.scrollTop = index * feed.clientHeight; status(); activate();
+  requestAnimationFrame(() => { feed.scrollTop = index * feed.clientHeight; restoring = false; remember(); autoReset(); });
 }
-function go(t) { tab = t; pos.tab = t; render(); pushPos(); }
+/* Keep the feed endless: add another round before the end is reached. */
+function extendFeed() {
+  if (tab !== 'fy' || !list.length || index < list.length - 3 || rounds >= 2000) return;
+  const old = list.length; rounds++; list = items();
+  feed.append(...list.slice(old).map((q, i) => card(q, old + i))); status();
+}
+function activate() { feed.querySelectorAll('.card.active').forEach(c => c.classList.remove('active')); const c = feed.children[index]; if (c) c.classList.add('active'); }
+function onIndex(i) { index = i; status(); activate(); extendFeed(); remember(); autoReset(); }
+function go(t) { tab = t; pos.tab = t; if (t === 'fy') pos.fi = 0; render(); pushPos(); }
 
 /* ---------- belief picker ---------- */
 let picked = new Set();
@@ -199,7 +217,7 @@ $('#pickCancel').onclick = () => $('#picker').hidden = true;
 $('#pickDone').onclick = () => {
   const changed = BELIEFS.filter(b => picked.has(b.id)).map(b => b.id), same = changed.join() === st.beliefs.join();
   st.beliefs = changed; $('#picker').hidden = true; if (same) return;
-  pos.day = ''; delete pos.ids.fy; tab = 'fy'; pushProfile(); render(); remind();
+  pos.day = ''; pos.fi = 0; delete pos.ids.fy; st.aff = { day: '', w: {} }; tab = 'fy'; pushProfile(); render(); remind();
 };
 
 /* ---------- write ---------- */
@@ -245,10 +263,22 @@ async function remind() {
 function openSettings() {
   $('#chosen').textContent = st.beliefs.length + ' of ' + BELIEFS.length; $('#size').value = st.settings.size;
   $('#reminderRow').hidden = !native(); $('#remindNote').hidden = !!native();
+  $('#voiceRow').hidden = !window.speechSynthesis; $('#voice').checked = !!st.settings.voice;
+  $('#update').hidden = !native(); const B = window.BUILD || {}; $('#version').textContent = 'Version ' + (B.version || '') + (B.number ? ' (build ' + B.number + ')' : '');
   $('#remind').checked = st.settings.remind; $('#remindAt').value = st.settings.remindAt; $('#settings').hidden = false;
 }
 $('#menu').onclick = openSettings; $('#close').onclick = () => $('#settings').hidden = true; $('#editBeliefs').onclick = openPicker;
 $('#size').onchange = e => { st.settings.size = e.target.value; applySize(); pushProfile(); render((list[index] || {}).id); };
+$('#voice').onchange = e => { st.settings.voice = e.target.checked; pushProfile(); };
+const APK_URL = 'https://github.com/AbdurahmanHanifff/Daily-Quotes/releases/latest/download/Daily-Quotes.apk';
+$('#update').onclick = async () => {
+  const mine = (window.BUILD || {}).number || 0;
+  try {
+    const r = await timeout(fetch('https://api.github.com/repos/AbdurahmanHanifff/Daily-Quotes/releases/latest', { headers: { Accept: 'application/vnd.github+json' } }), 10000);
+    if (!r.ok) throw new Error('bad'); const j = await r.json(), m = /\.(\d+)$/.exec(j.tag_name || ''), latest = m ? +m[1] : 0;
+    if (latest > mine) { toast('Update ' + j.tag_name + ' found. Opening the download. Open the file to install it.'); native().openUrl(APK_URL); } else toast('You have the latest version.');
+  } catch (e) { toast("Couldn't check for updates. Try again when you have internet."); }
+};
 $('#remind').onchange = e => { st.settings.remind = e.target.checked; pushProfile(); remind(); };
 $('#remindAt').onchange = e => { if (e.target.value) { st.settings.remindAt = e.target.value; pushProfile(); remind(); } };
 $('#export').onclick = () => deliver('quote-backup.json', new Blob([JSON.stringify({ app: 'daily-quote-feed', saved: st.saved, written: st.written }, null, 1)], { type: 'application/json' }), 'Quote backup');
@@ -274,10 +304,61 @@ $('#erase').onclick = async e => {
 };
 $('#streak').onclick = () => toast(((st.streak && st.streak.count) || 0) + '-day streak. Best: ' + ((st.streak && st.streak.best) || 0) + '.');
 
+/* ---------- taps: double-tap to like, hold to pause ---------- */
+function burst(x, y) {
+  const app = $('#app'), box = app.getBoundingClientRect(), h = el('div', 'heart');
+  h.style.left = (x - box.left) + 'px'; h.style.top = (y - box.top) + 'px';
+  h.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS.save + '"/></svg>';
+  app.append(h); setTimeout(() => h.remove(), 900); if (navigator.vibrate) navigator.vibrate(15);
+}
+let lastTap = 0, lastXY = [0, 0], tapT;
+feed.addEventListener('click', e => {
+  if (e.target.closest('button') || !e.target.closest('.card[data-id]')) return;
+  const now = Date.now(), near = Math.hypot(e.clientX - lastXY[0], e.clientY - lastXY[1]) < 50;
+  clearTimeout(tapT);
+  if (now - lastTap < 330 && near) {
+    lastTap = 0; const c = e.target.closest('.card'), b = c.querySelector('[data-a=save]'); burst(e.clientX, e.clientY);
+    if (b && !st.saved[c.dataset.id]) toggleSave(c.dataset.id, b);
+  } else {
+    lastTap = now; lastXY = [e.clientX, e.clientY];
+    tapT = setTimeout(() => { if (auto) { manualPause = !manualPause; toast(manualPause ? 'Paused. Tap to continue.' : 'Playing'); } }, 340);
+  }
+});
+feed.addEventListener('pointerdown', () => holding = true);
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => feed.addEventListener(t, () => holding = false));
+
+/* ---------- autoplay ---------- */
+const overlayOpen = () => !$('#sheet').hidden || !$('#picker').hidden || !$('#settings').hidden;
+const voiceOn = () => !!(st.settings.voice && window.speechSynthesis);
+const bar = () => $('#bar i');
+function speak(q) {
+  const s = window.speechSynthesis; if (!s) return; s.cancel();
+  if (q) { const u = new SpeechSynthesisUtterance(q.text + '. ' + q.by); u.rate = .95; s.speak(u); }
+}
+function autoReset() {
+  elapsed = 0; bar().style.transform = 'scaleX(0)'; if (!auto) return;
+  const q = list[index]; needed = q ? Core.readMs(q.text, voiceOn()) : 3000;
+  if (voiceOn()) speak(q);
+}
+function tick() {
+  if (!auto || holding || manualPause || overlayOpen() || document.visibilityState !== 'visible') return;
+  elapsed += 100; bar().style.transform = 'scaleX(' + Math.min(1, elapsed / needed) + ')';
+  if (elapsed < needed) return;
+  if (tab !== 'fy' && index >= list.length - 1) { setAuto(false); toast('That was the last one'); return; }
+  elapsed = 0; needed = 3000; step(1);
+}
+function setAuto(on) {
+  auto = on && list.length > 0; manualPause = false; clearInterval(tickT);
+  const b = $('#auto'); b.setAttribute('aria-pressed', auto); b.textContent = auto ? '❚❚ Auto' : '▶ Auto';
+  if (auto) { tickT = setInterval(tick, 100); toast(voiceOn() ? 'Autoplay on, reading aloud. Hold to pause.' : 'Autoplay on. Hold the screen to pause.'); } else if (window.speechSynthesis) speak(null);
+  autoReset();
+}
+$('#auto').onclick = () => setAuto(!auto);
+
 /* ---------- navigation ---------- */
 feed.addEventListener('scroll', () => {
   if (restoring || !list.length || !feed.clientHeight) return; const i = Math.round(feed.scrollTop / feed.clientHeight);
-  if (i !== index && list[i]) { index = i; status(); remember(); }
+  if (i !== index && list[i]) onIndex(i);
 }, { passive: true });
 const step = d => { const i = Math.min(list.length - 1, Math.max(0, index + d)); feed.scrollTo({ top: i * feed.clientHeight, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
 $('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1);
@@ -302,7 +383,7 @@ function newDay() {
   touchStreak();
   if (shownDay !== dayKey() && $('#sheet').hidden) { tab = 'fy'; render(); remind(); }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPos(); else newDay(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { flushPos(); if (window.speechSynthesis) speak(null); } else newDay(); });
 addEventListener('pagehide', flushPos); setInterval(newDay, 60000);
 
 /* ---------- start ---------- */

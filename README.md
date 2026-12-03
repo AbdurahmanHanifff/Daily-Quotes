@@ -1,10 +1,19 @@
 # Daily Quote Feed
 
-A swipeable, full-screen quote app. Choose from 12 belief systems and get a new quote each day.
+A TikTok-style quote app: an endless, full-screen vertical feed of quotes from the belief systems you choose, with a new daily quote.
+
+## Download for Android (test version)
+
+**[Download the APK](https://github.com/AbdurahmanHanifff/Daily-Quotes/releases/latest/download/Daily-Quotes.apk)** · [all releases](https://github.com/AbdurahmanHanifff/Daily-Quotes/releases)
+
+Every push to `main` is tested and published as a new release with the APK attached. Newer builds install over older ones, and the app can check for updates itself (Settings > Check for updates). This is a test build that is not on the Play Store, and many quotes are [still unchecked](docs/SOURCES.md).
 
 ## Features
+- Endless vertical feed: swipe up for the next quote. When your chosen set is used up it starts again in a fresh order, so a small set repeats
+- Autoplay with a progress bar (hold the screen to pause, tap to pause or resume), optional reading aloud
+- Double-tap to like, with a heart; the feed leans towards the belief systems you save from, refreshed daily
 - Choose one or more belief systems at the start; change them any time
-- Daily quote, with no repeat until your chosen set is used up
+- Daily quote first in the feed, with no repeat until your chosen set is used up
 - Save quotes and write your own; search and filter them
 - Resumes where you left off in each tab; day streak
 - Share a quote as a story-size image, copy it, or have it read aloud where supported
@@ -25,9 +34,3 @@ A swipeable, full-screen quote app. Choose from 12 belief systems and get a new 
 `src/` app code · `public/` web app files · `scripts/` build · `tests/` · `docs/`
 
 See [docs/MOBILE.md](docs/MOBILE.md) for phones and [docs/SOURCES.md](docs/SOURCES.md) for **unfinished quote verification**.
-
-## Download for Android (test version)
-
-**[Download the APK](https://github.com/AbdurahmanHanifff/Daily-Quotes/releases/download/v2.0.0-test/Daily-Quotes-test.apk)** · [release notes](https://github.com/AbdurahmanHanifff/Daily-Quotes/releases/tag/v2.0.0-test)
-
-The links work once the `v2.0.0-test` release exists and its build has finished. This is a debug build that has not been tried on a real phone, and many quotes are [still unchecked](docs/SOURCES.md).

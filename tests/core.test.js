@@ -45,3 +45,26 @@ test('backup restore rejects junk and unsafe fields', () => {
   assert.deepStrictEqual(Object.keys(r.written), ['w_ok']);
   assert.strictEqual(r.written.w_ok.text.length, 600); assert.strictEqual(r.written.w_ok.belief, 'yours'); assert.ok(!('extra' in r.written.w_ok));
 });
+
+test('endless feed: every round holds each quote once, earlier feeds are prefixes, no back-to-back repeats', () => {
+  const pool = C.poolFor(QUOTES, ['jainism']), f3 = C.feedRounds(pool, 9, 50, 3), f2 = C.feedRounds(pool, 9, 50, 2);
+  assert.strictEqual(f3.length, pool.length * 3);
+  assert.deepStrictEqual(f3.slice(0, f2.length), f2);
+  for (let r = 0; r < 3; r++) assert.strictEqual(new Set(f3.slice(r * pool.length, (r + 1) * pool.length)).size, pool.length);
+  for (let i = 1; i < f3.length; i++) assert.notStrictEqual(f3[i], f3[i - 1]);
+  assert.strictEqual(f3[0], C.forYou(pool, 9, 50)[0]);
+  assert.deepStrictEqual(C.feedRounds([], 1, 1, 3), []);
+});
+test('saving a belief system moves it earlier in the feed, on average', () => {
+  const pool = C.poolFor(QUOTES, ['islam', 'taoism', 'sikhism', 'jainism']), avg = aff => {
+    let sum = 0, n = 0; for (let seed = 1; seed <= 200; seed++) C.feedRounds(pool, seed, 40, 2, aff).slice(1, pool.length).forEach((q, i) => { if (q.belief === 'taoism') { sum += i; n++; } });
+    return sum / n; };
+  assert.ok(avg({ taoism: 5 }) < avg({}) - 1.5);
+  assert.deepStrictEqual(C.affinity(['taoism', 'taoism', 'yours', 'classic', undefined, 'islam']), { taoism: 2, islam: 1 });
+});
+test('autoplay time grows with length and has limits', () => {
+  assert.strictEqual(C.readMs('Hi'), 5000);
+  assert.ok(C.readMs('word '.repeat(30)) > C.readMs('word '.repeat(10)));
+  assert.strictEqual(C.readMs('word '.repeat(500)), 24000);
+  assert.ok(C.readMs('word '.repeat(20), true) > C.readMs('word '.repeat(20)) - 1000);
+});

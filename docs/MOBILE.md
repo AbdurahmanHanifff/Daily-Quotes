@@ -10,16 +10,19 @@ Host the `www/` folder on any HTTPS host, open it on the phone, then:
 Reminders are not available in this web version.
 
 ## Android
-Requires Node 22+, Android Studio and its SDK.
+The `android/` folder is committed. Every push to `main` runs `.github/workflows/build.yml`, which tests the app, builds a
+signed APK and publishes it as the newest release (`Daily-Quotes.apk`, tagged `v2.1-test.N`). The stable link is
+`https://github.com/AbdurahmanHanifff/Daily-Quotes/releases/latest/download/Daily-Quotes.apk`.
+
+The test builds are signed with one fixed, **public** test key (`android/app/quote-feed-test.keystore`), so a new build installs
+over the old one without losing data. A Play Store release needs its own private key; never reuse the test key.
+
+To build locally you need Node 22+, Android Studio and its SDK:
 
     npm install
     npm run build
-    npx cap add android
     npm run sync
     npx cap open android
-
-The GitHub Actions workflow also builds a **debug APK** (artifact `quote-feed-debug-apk`) for testing on a phone.
-A debug APK cannot be published.
 
 ## iPhone
 Requires a Mac with Xcode.
@@ -33,8 +36,9 @@ Requires a Mac with Xcode.
 ## Before publishing
 - [ ] Finish every check in [SOURCES.md](SOURCES.md).
 - [ ] Choose the final app ID in `capacitor.config.json` (`com.abdurahman.quotefeed` is a placeholder). It cannot be changed after publishing.
-- [ ] After `cap add`, remove `android/` and `ios/` from `.gitignore` and commit them, so signing, icons and native edits are kept.
-- [ ] Create app icons and splash screens from `assets/icon.png` (for example with `@capacitor/assets`).
+- [ ] iPhone: after `cap add ios`, remove `ios/` from the ignore rules and commit it, so signing, icons and native edits are kept.
+- [ ] Replace the public test key with a private release key (keep it out of GitHub).
+- [ ] iPhone icons and splash screen (Android icons are drawn by `scripts/android-icons.js`).
 - [ ] iPhone: add a privacy manifest (`PrivacyInfo.xcprivacy`) declaring required-reason APIs used by the plugins (Preferences uses UserDefaults; check Filesystem's documentation too).
 - [ ] Host PRIVACY.md at a public URL with contact details and add it to both store listings. Also link it in the app.
 - [ ] Test on real phones: reminder arrives, share image, backup and restore, back button, notches, offline.

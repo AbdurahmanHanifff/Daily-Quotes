@@ -1,4 +1,5 @@
 <div id="app">
+<div id="bar" aria-hidden="true"><i></i></div>
 <header>
   <div class="top">
     <button class="icon" id="streak" aria-label="Day streak"></button>
@@ -14,7 +15,7 @@
 </header>
 <main id="feed" tabindex="0"><section class="card empty"><p>Loading your quotes…</p></section></main>
 <footer>
-  <div class="group"><button class="ghost" id="prev" aria-label="Previous quote">↑</button><button class="ghost" id="next" aria-label="Next quote">↓</button></div>
+  <div class="group"><button class="ghost" id="prev" aria-label="Previous quote">↑</button><button class="ghost" id="next" aria-label="Next quote">↓</button><button class="ghost" id="auto" aria-pressed="false" title="Autoplay: the next quote appears by itself. Hold the screen to pause.">▶ Auto</button></div>
   <span id="count"></span>
   <button class="primary" id="write">+ Write</button>
 </footer>
@@ -46,11 +47,13 @@
     <label class="line" for="remind">Daily reminder<input type="checkbox" id="remind"></label>
     <label class="line" for="remindAt">Reminder time<input type="time" id="remindAt" value="08:00"></label>
   </div>
+  <label class="line" for="voice" id="voiceRow" hidden>Read aloud while autoplaying<input type="checkbox" id="voice"></label>
   <p class="note" id="remindNote">Daily reminders work in the installed Android and iPhone apps.</p>
+  <button class="line" id="update" type="button" hidden>Check for updates <span id="version"></span></button>
   <button class="line" id="export" type="button">Back up saved and written quotes</button>
   <label class="line" for="import">Restore from a backup<input type="file" id="import" accept=".json,application/json"></label>
   <button class="line danger" id="erase" type="button">Erase all my data</button>
-  <details class="note"><summary>Privacy</summary><p>There are no ads, analytics or tracking. In the Android, iPhone and standalone web versions, your choices, saved quotes and written quotes are stored on your device and are not sent to the developer. In the claude.ai version they are stored in a private space for your account. A quote leaves the app only when you copy, share or back it up. Erase all my data removes what the app has stored; delete any backup files or copies yourself.</p></details>
+  <details class="note"><summary>Privacy</summary><p>There are no ads, analytics or tracking. In the Android, iPhone and standalone web versions, your choices, saved quotes and written quotes are stored on your device and are not sent to the developer. In the claude.ai version they are stored in a private space for your account. Check for updates contacts GitHub only when you tap it. A quote leaves the app only when you copy, share or back it up. Erase all my data removes what the app has stored; delete any backup files or copies yourself.</p></details>
   <p class="note">"Paraphrase" means the line is put in plain words and is not a direct quotation. Check the cited source before you quote it elsewhere.</p>
 </div></div>
 </div>

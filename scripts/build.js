@@ -28,11 +28,12 @@ for (const [pkg, family, weights] of [['figtree', 'Figtree', [400, 600, 700]], [
     faces += `@font-face{font-family:'${family}';font-weight:${w};font-display:swap;src:url(${file}) format('woff2');unicode-range:${range}}\n`;
   }
 }
-const safe = `body{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}`;
+const safe = `body{padding:var(--sat) 0 var(--sab)}`;
+const pkg = JSON.parse(read('package.json')), BUILD = { version: pkg.version.split('.').slice(0, 2).join('.'), number: Number(process.env.BUILD_NUMBER) || 0 };
 const index = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'">
 <title>Daily Quote Feed</title>
 <meta name="theme-color" content="#10141c">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -41,11 +42,13 @@ const index = `<!doctype html>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="styles.css"></head>
 <body>
-${body}${native ? '<script src="native.js"></script>\n' : ''}<script src="app.js"></script>
+${body}<script src="build-info.js"></script>
+${native ? '<script src="native.js"></script>\n' : ''}<script src="app.js"></script>
 <script src="register.js"></script>
 </body></html>
 `;
 out('www/index.html', index); out('www/styles.css', faces + css + safe + '\n'); out('www/app.js', js);
+out('www/build-info.js', 'window.BUILD=' + JSON.stringify(BUILD) + ';\n');
 out('www/register.js', `if ('serviceWorker' in navigator && !(window.Native && window.Native.isNative)) navigator.serviceWorker.register('sw.js').catch(() => {});\n`);
 for (const f of fs.readdirSync(path.join(root, 'public'))) fs.copyFileSync(path.join(root, 'public', f), path.join(root, 'www', f));
 const files = fs.readdirSync(path.join(root, 'www')).filter(f => f !== 'sw.js').sort();

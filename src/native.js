@@ -5,6 +5,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { App } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
 
 const base64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
 let queue = Promise.resolve();
@@ -27,6 +28,7 @@ window.Native = {
     };
     return queue = queue.then(run, run);
   },
+  openUrl: url => Browser.open({ url }),
   async shareFile(filename, blob, title) {
     const { uri } = await Filesystem.writeFile({ path: filename, data: await base64(blob), directory: Directory.Cache });
     await Share.share({ title, files: [uri] });
