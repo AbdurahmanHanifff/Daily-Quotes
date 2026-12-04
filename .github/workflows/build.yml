@@ -58,9 +58,9 @@ jobs:
             echo
             echo "Not a Play Store release. Not tried on every phone. Many quotes are not yet checked: see docs/SOURCES.md."
           } > notes.txt
-          gh release create "v2.1-test.${{ github.run_number }}" Daily-Quotes.apk \
+          gh release create "v2.2-test.${{ github.run_number }}" Daily-Quotes.apk \
             --target "${{ github.sha }}" \
-            --title "Daily Quotes 2.1 (test build ${{ github.run_number }})" \
+            --title "Daily Quotes 2.2 (test build ${{ github.run_number }})" \
             --notes-file notes.txt \
             --latest
   ios:

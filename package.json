@@ -1,6 +1,6 @@
 {
   "name": "daily-quote-feed",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "A swipeable daily quote app for web, Android and iPhone",
   "scripts": {

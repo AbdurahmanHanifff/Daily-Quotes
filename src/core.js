@@ -9,18 +9,18 @@ function shuffle(a, seed) {
   return a;
 }
 const dayNumber = d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
-const poolFor = (quotes, beliefs) => quotes.filter(q => beliefs.includes(q.belief));
+const poolFor = (quotes, theme) => theme ? quotes.filter(q => q.theme === theme) : quotes.slice();
 /* Weighted shuffle (Efraimidis-Spirakis): heavier items tend to come earlier. Deterministic for a given seed. */
 function weightedShuffle(a, seed, weight) {
   let s = seed >>> 0;
   return a.map(q => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return [-Math.log((s + 1) / 4294967297) / weight(q), q]; })
     .sort((x, y) => x[0] - y[0]).map(x => x[1]);
 }
-/* How many saves each belief system has. The app freezes this once a day so the feed does not reorder while you scroll. */
-function affinity(beliefs) {
-  const w = {}; for (const b of beliefs) if (b && b !== 'yours' && b !== 'classic') w[b] = (w[b] || 0) + 1; return w;
+/* How many saves each theme has. The app freezes this once a day so the feed does not reorder while you scroll. */
+function affinity(themes) {
+  const w = {}; for (const b of themes) if (b && b !== 'yours') w[b] = (w[b] || 0) + 1; return w;
 }
-const weightFn = aff => { const total = Object.values(aff || {}).reduce((a, b) => a + b, 0); return q => total ? 1 + 3 * ((aff[q.belief] || 0) / total) : 1; };
+const weightFn = aff => { const total = Object.values(aff || {}).reduce((a, b) => a + b, 0); return q => total ? 1 + 3 * ((aff[q.theme] || 0) / total) : 1; };
 /* Today's quote first, then the rest in an order that changes daily. No repeat of a daily quote until the pool is used up. */
 function forYou(pool, seed, day, aff) {
   if (!pool.length) return [];
@@ -48,16 +48,16 @@ function nextStreak(s, day) {
   const count = s && s.last === day - 1 ? s.count + 1 : 1;
   return { last: day, count, best: Math.max(count, (s && s.best) || 0) };
 }
-function search(list, term, belief) {
+function search(list, term, theme) {
   const t = (term || '').trim().toLowerCase();
-  return list.filter(q => (!belief || q.belief === belief) &&
-    (!t || [q.text, q.by, q.src, q.beliefName].join(' ').toLowerCase().includes(t)));
+  return list.filter(q => (!theme || q.theme === theme) &&
+    (!t || [q.text, q.by, q.src, q.theme === 'yours' ? 'written by you' : q.theme].join(' ').toLowerCase().includes(t)));
 }
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
-const validId = id => typeof id === 'string' && /^[A-Za-z0-9_]{1,60}$/.test(id) && !(id in Object.prototype);
+const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(id) && !(id in Object.prototype);
 function cleanWritten(w) {
   if (!w || !validId(w.id) || !w.id.startsWith('w_') || !str(w.text, 600).trim()) return null;
-  return { id: w.id, text: str(w.text, 600), by: str(w.by, 80) || 'You', belief: 'yours', src: '', created: Number(w.created) || 0 };
+  return { id: w.id, text: str(w.text, 600), by: str(w.by, 80) || 'You', theme: 'yours', src: '', created: Number(w.created) || 0 };
 }
 /* A backup file is untrusted input: copy across only known, well-formed fields. */
 function parseBackup(text) {
@@ -68,6 +68,25 @@ function parseBackup(text) {
   for (const w of Object.values(b.written || {})) { const c = cleanWritten(w); if (c) out.written[c.id] = c; }
   return out;
 }
-const core = { shuffle, weightedShuffle, affinity, feedRounds, readMs, dayNumber, poolFor, forYou, nextStreak, search, cleanWritten, parseBackup };
+/* Quote data fetched over the internet is untrusted: copy across only well-formed fields and require a real source. */
+const SRC = /^(Quran \d{1,3}:\d{1,3}(-\d{1,3})?|(Sahih al-Bukhari|Sahih Muslim|Sunan Abi Dawud|Jami at-Tirmidhi|Sunan Ibn Majah|Sunan an-Nasai|Muwatta Malik) \d{1,5}[a-z]?)$/;
+function validateData(d) {
+  const bad = m => { throw new Error('Quote data rejected: ' + m); };
+  if (!d || !Number.isSafeInteger(d.rev) || !Array.isArray(d.quotes) || !Array.isArray(d.themes)) bad('shape');
+  if (d.themes.length < 1 || d.themes.length > 30 || d.themes.some(t => typeof t !== 'string' || !t || t.length > 30 || t === 'yours')) bad('themes');
+  if (d.quotes.length < 1 || d.quotes.length > 2000) bad('count');
+  const seen = new Set(), quotes = d.quotes.map(q => {
+    if (!q || !validId(q.id) || q.id.startsWith('w_') || seen.has(q.id)) bad('id');
+    seen.add(q.id);
+    if (q.type !== 'quran' && q.type !== 'hadith') bad('type ' + q.id);
+    if (typeof q.text !== 'string' || !q.text.trim() || q.text.length > 900) bad('text ' + q.id);
+    if (typeof q.src !== 'string' || !SRC.test(q.src)) bad('source ' + q.id);
+    if (!d.themes.includes(q.theme)) bad('theme ' + q.id);
+    if (q.type === 'hadith' && q.grade !== 'Sahih' && q.grade !== 'Hasan') bad('grade ' + q.id);
+    return { id: q.id, type: q.type, text: q.text, by: str(q.by, 80) || (q.type === 'quran' ? 'Quran' : 'Prophet Muhammad ﷺ'), src: q.src, narrator: str(q.narrator, 80), grade: q.type === 'hadith' ? q.grade : '', translation: str(q.translation, 40), excerpt: !!q.excerpt, theme: q.theme };
+  });
+  return { rev: d.rev, themes: d.themes.slice(), quotes };
+}
+const core = { validateData,  shuffle, weightedShuffle, affinity, feedRounds, readMs, dayNumber, poolFor, forYou, nextStreak, search, cleanWritten, parseBackup };
 if (typeof module !== 'undefined') module.exports = core; else root.Core = core;
 })(this);

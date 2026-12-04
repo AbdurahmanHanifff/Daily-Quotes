@@ -11,7 +11,7 @@ Reminders are not available in this web version.
 
 ## Android
 The `android/` folder is committed. Every push to `main` runs `.github/workflows/build.yml`, which tests the app, builds a
-signed APK and publishes it as the newest release (`Daily-Quotes.apk`, tagged `v2.1-test.N`). The stable link is
+signed APK and publishes it as the newest release (`Daily-Quotes.apk`, tagged `v2.2-test.N`). The stable link is
 `https://github.com/AbdurahmanHanifff/Daily-Quotes/releases/latest/download/Daily-Quotes.apk`.
 
 The test builds are signed with one fixed, **public** test key (`android/app/quote-feed-test.keystore`), so a new build installs
@@ -60,3 +60,7 @@ Requires a Mac with Xcode.
 4. Optional cloud sync between phones (use backup and restore until then).
 
 Reminders are queued for 30 days and refill each time the app is opened.
+
+## Updates
+- **Quotes:** the app downloads `data/quotes.json` from `main` daily (or from Settings > Check for updates) and uses it after validation. No new APK needed.
+- **App:** the app compares its build number with the newest release and shows an Update banner that downloads `Daily-Quotes.apk`. Android always asks the user to confirm the install; silent updates are not possible outside the Play Store. iPhone needs TestFlight or the App Store.

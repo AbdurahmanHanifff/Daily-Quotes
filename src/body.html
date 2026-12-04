@@ -19,17 +19,8 @@
   <span id="count"></span>
   <button class="primary" id="write">+ Write</button>
 </footer>
+<div id="upd" hidden><span>A new version of the app is ready.</span><button class="primary" id="updGo" type="button">Update</button><button class="ghost" id="updX" type="button" aria-label="Dismiss">✕</button></div>
 <div id="toast" role="status" hidden></div>
-
-<div id="picker" class="full" role="dialog" aria-modal="true" aria-labelledby="pickTitle" hidden>
-  <div class="scroll">
-    <h1 id="pickTitle">What would you like to read?</h1>
-    <p>Choose one or more. Your daily quote comes from your choices, and you can change them any time.</p>
-    <button class="ghost" id="all" type="button">Select all</button>
-    <div id="beliefs"></div>
-  </div>
-  <div class="bar"><button class="ghost" id="pickCancel" type="button">Cancel</button><button class="primary" id="pickDone" type="button">Start reading</button></div>
-</div>
 
 <div id="sheet" class="shade" hidden><form id="form" class="panel">
   <h2 id="sheetTitle">Write a quote</h2>
@@ -41,7 +32,6 @@
 
 <div id="settings" class="shade" hidden><div class="panel" role="dialog" aria-modal="true" aria-label="Settings">
   <div class="row"><h2>Settings</h2><button class="ghost" id="close" type="button">Done</button></div>
-  <button class="line" id="editBeliefs" type="button">Change belief systems <span id="chosen"></span></button>
   <label class="line" for="size">Text size<select id="size"><option value="0.88">Small</option><option value="1">Medium</option><option value="1.18">Large</option></select></label>
   <div id="reminderRow" hidden>
     <label class="line" for="remind">Daily reminder<input type="checkbox" id="remind"></label>
@@ -49,11 +39,12 @@
   </div>
   <label class="line" for="voice" id="voiceRow" hidden>Read aloud while autoplaying<input type="checkbox" id="voice"></label>
   <p class="note" id="remindNote">Daily reminders work in the installed Android and iPhone apps.</p>
-  <button class="line" id="update" type="button" hidden>Check for updates <span id="version"></span></button>
+  <button class="line" id="update" type="button">Check for updates <span id="version"></span></button>
+  <p class="note" id="library"></p>
   <button class="line" id="export" type="button">Back up saved and written quotes</button>
   <label class="line" for="import">Restore from a backup<input type="file" id="import" accept=".json,application/json"></label>
   <button class="line danger" id="erase" type="button">Erase all my data</button>
-  <details class="note"><summary>Privacy</summary><p>There are no ads, analytics or tracking. In the Android, iPhone and standalone web versions, your choices, saved quotes and written quotes are stored on your device and are not sent to the developer. In the claude.ai version they are stored in a private space for your account. Check for updates contacts GitHub only when you tap it. A quote leaves the app only when you copy, share or back it up. Erase all my data removes what the app has stored; delete any backup files or copies yourself.</p></details>
-  <p class="note">"Paraphrase" means the line is put in plain words and is not a direct quotation. Check the cited source before you quote it elsewhere.</p>
+  <details class="note"><summary>Privacy</summary><p>There are no ads, analytics or tracking. In the Android, iPhone and standalone web versions, your saved quotes and written quotes are stored on your device and are not sent to the developer. In the claude.ai version they are stored in a private space for your account. The app asks GitHub for new quotes and app updates when it starts (at most once a day) and when you tap Check for updates; GitHub can see your internet address, and nothing about you is sent. A quote leaves the app only when you copy, share or back it up. Erase all my data removes what the app has stored; delete any backup files or copies yourself.</p></details>
+  <p class="note">Every quote is from the Quran (Pickthall translation) or from a hadith graded Sahih or Hasan (HadeethEnc.com translation) and cites its source. A line marked "excerpt" is part of a longer verse or hadith. Check the source before you quote it elsewhere.</p>
 </div></div>
 </div>

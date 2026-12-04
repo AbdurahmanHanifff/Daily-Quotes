@@ -1,26 +1,17 @@
-# Quote sources and verification status
+# Sources and verification
 
-Religious texts must be accurate. Apple guideline 1.1.5 names "inaccurate or misleading quotations of religious texts".
-**Do not submit to an app store until every row below is checked.**
+The app contains only quotes from the Quran and from hadith graded Sahih or Hasan. Motivational sayings by scholars or others, whose sources cannot be checked the same way, are left out.
 
-| Group | Wording | Status |
-|---|---|---|
-| Christianity (10) | King James Version | Wording matched against the `kjv` npm package 1.0.0 (`tests/verify-kjv.js`, 10 of 10). |
-| Hadith (5) | sunnah.com English, all Sahih al-Bukhari | Checked on 25 Nov 2026 against sunnah.com pages 1, 13, 6018, 6114, 6464 through a page reader that partly summarised. Compare word for word. The opening phrase of 6018 relies partly on recall. |
-| Quran (7) | Plain-language rendering | q1 to q5 and q6, q7 compared for meaning with the English text in the `quran-json` npm package 3.1.2. Not a named translation. |
-| Judaism (9) | Paraphrase | Not yet checked. |
-| Hinduism (8) | Paraphrase | Not yet checked. |
-| Buddhism (8) | 3 attributed to Max Müller, 5 paraphrases | Not yet checked, including the Müller wording. |
-| Sikhism (7) | Paraphrase, cited by Ang | Not yet checked, including Ang numbers. Ask someone who reads Gurmukhi. |
-| Taoism (8) | 3 attributed to Legge, 5 paraphrases | Not yet checked. |
-| Confucianism (8) | 2 attributed to Legge, 6 paraphrases | Not yet checked. |
-| Jainism (6) | Paraphrase | Not yet checked. Verse numbering varies by edition. |
-| Baháʼí (6) | Paraphrase | Not yet checked. Consider licensed official wording. |
-| Stoicism (8) | 3 attributed to George Long, 5 paraphrases | Not yet checked. |
-| Humanism (7) | 4 attributed originals, 3 paraphrases | Not yet checked. |
+`scripts/build-quotes.js` builds `data/quotes.json` from the data in the hidaya-toolkit repository and **refuses to write the file unless every check passes**:
 
-"Not yet checked" means the text and citation were written from the AI assistant's own knowledge.
-Ideally a knowledgeable reader from each tradition reviews that section.
+- **Quran:** the text is copied from the Pickthall translation (1930, public domain, via fawazahmed0/quran-api), never typed by hand. An excerpt must be an exact piece of the cited verses. Verses carry no closing punctuation in the source, so the text is shown as given.
+- **Hadith:** the English is the HadeethEnc.com translation, shown unaltered (the quoted words of the Prophet ﷺ, or an exact excerpt, marked "excerpt"). HadeethEnc must grade the hadith Authentic (shown as Sahih) or Hasan. The cited collection and number (Sahih al-Bukhari, Sahih Muslim, Sunan Abi Dawud) must be an entry whose Arabic text matches the HadeethEnc Arabic: contained in it, or at least 75% shared word pairs. One hadith (Bukhari 6018) is checked against the specific Arabic sentence instead.
+- Every hadith shows its narrator, grade and translation.
 
-Before release, also confirm that each named translation may be used where you sell the app.
-For example, the King James Version has Crown rights in the United Kingdom.
+What this does **not** prove: the match is mechanical, not a scholar's review. Please have the list checked by someone qualified before relying on it for teaching. Numbering follows the hidaya-toolkit book data (Sunnah.com style, e.g. Muslim 2553a). Quote selection (what counts as motivational) and themes are the author's choice. Not for use as fatwa.
+
+## Updates
+The app fetches `data/quotes.json` from the `main` branch daily and accepts it only if it passes the same shape checks (known source formats, grades Sahih or Hasan, known themes). A push to `main` therefore updates every installed app within a day. Rebuild the file with `scripts/build-quotes.js`; it raises `rev` automatically.
+
+## Credits
+Quran English: Pickthall, via fawazahmed0/quran-api. Hadith English: HadeethEnc.com. Source data bundled in hidaya-toolkit.

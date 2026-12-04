@@ -5,25 +5,24 @@ const server = require('../scripts/serve.js');
   await new Promise(r => server.listen(0, r));
   const url = 'http://localhost:' + server.address().port + '/';
   const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, acceptDownloads: true });
+  await ctx.route(/raw\.githubusercontent\.com|api\.github\.com/, r => r.abort());
   const p = await ctx.newPage(), errors = [];
+  const DATA = JSON.parse(fs.readFileSync(__dirname + '/../data/quotes.json', 'utf8')), N = DATA.quotes.length;
   p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/fonts\.g|ERR_|Failed to load resource/.test(m.text())) errors.push(m.text()); });
   const wait = (ms = 500) => p.waitForTimeout(ms), text = s => p.textContent(s);
   const shot = n => process.env.SHOTS && p.screenshot({ path: process.env.SHOTS + '/' + n + '.png' });
   let passed = 0; const ok = (c, m) => { assert.ok(c, m); passed++; console.log('ok -', m); };
 
   await p.goto(url); await wait(900);
-  ok(await p.isVisible('#picker'), 'picker opens on first visit');
-  ok(await p.locator('#beliefs button').count() === 12, '12 belief systems offered');
-  ok(await p.isDisabled('#pickDone'), 'cannot start with nothing chosen');
-  await p.click('[data-id=stoicism]'); await p.click('[data-id=taoism]'); await shot('picker');
-  await p.click('#pickDone'); await wait();
-  ok(await text('#count') === 'Quote 1' && await p.locator('.card[data-id]').count() === 16, 'feed holds only the two chosen');
+  ok(!(await p.isVisible('#settings')) && await p.locator('#picker').count() === 0, 'opens straight to the feed with no belief picker');
+  ok(await text('#count') === 'Quote 1' && await p.locator('.card[data-id]').count() === N, 'feed holds the whole Islamic library');
+  ok(await p.locator('#chips button').count() === DATA.themes.length + 1, 'theme chips are offered');
   ok((await text('.card .tag')).startsWith("Today's quote"), 'first card is the daily quote');
   const daily = await p.getAttribute('.card', 'data-id'); await shot('feed');
   await p.keyboard.press('ArrowDown'); await wait(800); await p.keyboard.press('ArrowDown'); await wait(800);
   await p.locator('.card').nth(2).locator('[data-a=save]').click(); await wait(1200);
   await p.reload(); await wait(900);
-  ok(await text('#count') === 'Quote 3' && !(await p.isVisible('#picker')), 'reload resumes place and keeps choices');
+  ok(await text('#count') === 'Quote 3', 'reload resumes place');
   ok(await p.getAttribute('.card', 'data-id') === daily, 'daily quote is unchanged the same day');
 
   for (const t of ['First of mine', 'Second thought']) { await p.click('#write'); await p.fill('#qText', t); await p.click('#form .primary'); await wait(); }
@@ -47,7 +46,7 @@ const server = require('../scripts/serve.js');
   ok(await text('[data-tab=saved]') === savedBefore, 'heart button removes the save');
   await wait(900); ok(await p.locator('.heart').count() === 0, 'heart clears itself');
   const place = await text('#count');
-  await p.click('[data-tab=saved]'); await wait(); ok(await p.locator('#chips button').count() === 3, 'saved can be filtered by belief system'); await shot('saved');
+  await p.click('[data-tab=saved]'); await wait(); ok(await p.locator('#chips button').count() >= 3, 'saved can be filtered by theme'); await shot('saved');
   await p.locator('#chips button', { hasText: 'Written by you' }).click(); await wait(); ok(await text('#count') === '1 of 1', 'filter chip narrows saved');
   await p.click('[data-tab=fy]'); await wait(); ok(await text('#count') === place, 'For You keeps its place across tabs');
 
@@ -59,8 +58,7 @@ const server = require('../scripts/serve.js');
   const backup = fs.readFileSync(await dl.path(), 'utf8'); ok(Object.keys(JSON.parse(backup).written).length === 2, 'backup has written quotes');
   await p.selectOption('#size', '1.18'); ok(await p.evaluate(() => document.documentElement.style.getPropertyValue('--scale')) === '1.18', 'text size applies');
   await p.click('#erase'); await p.click('#erase'); await wait();
-  ok(await p.isVisible('#picker') && await text('[data-tab=written]') === 'Written 0', 'erase clears everything');
-  await p.click('[data-id=islam]'); await p.click('#pickDone'); await wait(); await p.click('#menu');
+  ok(await text('[data-tab=written]') === 'Written 0' && await text('[data-tab=saved]') === 'Saved 0', 'erase clears everything'); await p.click('#menu');
   await p.setInputFiles('#import', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(backup) }); await wait();
   ok(await text('[data-tab=written]') === 'Written 2', 'restore brings quotes back');
   await p.setInputFiles('#import', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('junk') }); await wait(200);
@@ -75,7 +73,20 @@ const server = require('../scripts/serve.js');
   await p.evaluate(i => { const f = document.querySelector('#feed'); f.scrollTop = i * f.clientHeight; }, per + 2); await wait(900);
   await p.reload(); await wait(1000);
   ok(await text('#count') === 'Quote ' + (per + 3), 'reload resumes inside the second round');
-  ok(await p.locator('#update').isHidden(), 'update check is hidden on the web');
+  ok(await p.locator('#update').isVisible() === false, 'settings are closed');
+  await p.click('#menu'); ok((await text('#library')).startsWith(N + ' quotes'), 'settings show the library size');
+  const next = JSON.parse(JSON.stringify(DATA)); next.rev += 1; next.quotes.push({ id: 'q99-1', type: 'quran', text: 'Test quote.', by: 'Quran', src: 'Quran 94:5', theme: 'Hope' });
+  const serve = body => p.route(/raw\.githubusercontent\.com/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) }));
+  await serve(Object.assign(JSON.parse(JSON.stringify(next)), { quotes: next.quotes.map((q, i) => i ? q : { ...q, src: 'Some website' }) })); await p.click('#update'); await wait(700);
+  ok((await text('#library')).startsWith(N + ' quotes'), 'tampered quote data is refused');
+  await p.unroute(/raw\.githubusercontent\.com/); await serve(next); await p.click('#update'); await wait(700);
+  ok((await text('#library')).startsWith((N + 1) + ' quotes') && (await text('#toast')).includes('1 new quotes added'), 'new quotes are delivered to the app');
+  await p.unroute(/raw\.githubusercontent\.com/); await p.click('#close'); await p.reload(); await wait(1000);
+  ok(await p.locator('.card[data-id]').count() === N + 1, 'delivered quotes are kept after a restart');
+  await p.evaluate(() => { localStorage.removeItem('dailyquotes.data'); }); await p.reload(); await wait(900);
+  await p.click('[data-tab=fy]'); await p.locator('#chips button', { hasText: 'Hope' }).click(); await wait(600);
+  ok(await p.locator('.card[data-id]').count() === DATA.quotes.filter(q => q.theme === 'Hope').length, 'a theme chip narrows the feed');
+  await p.getByRole('button', { name: 'All', exact: true }).click(); await wait(600);
 
   await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('dailyquotes.v1')); d.pos.day = '1'; d.pos.tab = 'saved'; localStorage.setItem('dailyquotes.v1', JSON.stringify(d)); window.addEventListener('pagehide', () => localStorage.setItem('dailyquotes.v1', JSON.stringify(d))); });
   await p.reload(); await wait(900);
@@ -85,7 +96,7 @@ const server = require('../scripts/serve.js');
   const old = await browser.newContext(); const o = await old.newPage(); o.on('pageerror', e => errors.push(e.message));
   await o.addInitScript(() => localStorage.setItem('dailyquotes.v1', JSON.stringify({ st: { seed: 5, saved: { w1: 1, q1: 2 }, written: { w_a: { id: 'w_a', text: 'Old one', by: 'You', cat: 'Yours', created: 1 } } }, pos: { tab: 'fy', day: '2026-11-25', ids: {}, at: 1 } })));
   await o.goto(url); await o.waitForTimeout(900);
-  ok(await o.isVisible('#picker') && await o.textContent('[data-tab=saved]') === 'Saved 2' && await o.textContent('[data-tab=written]') === 'Written 1', 'version 1 data carries over');
+  ok(await o.textContent('[data-tab=saved]') === 'Saved 0' && await o.textContent('[data-tab=written]') === 'Written 1', 'older data carries over and missing quotes are skipped');
 
   /* autoplay, with a fake clock */
   const actx = await browser.newContext({ viewport: { width: 390, height: 780 } }), ap = await actx.newPage(); ap.on('pageerror', e => errors.push(e.message));
@@ -115,7 +126,7 @@ const server = require('../scripts/serve.js');
   /* the single-file claude.ai build, with no claude runtime present */
   const a = await browser.newPage(); a.on('pageerror', e => errors.push(e.message));
   await a.setContent('<!doctype html><meta charset="utf-8">' + fs.readFileSync(__dirname + '/../dist/claude-artifact.html', 'utf8')); await a.waitForTimeout(900);
-  ok(await a.locator('#beliefs button').count() === 12, 'single-file build starts');
+  ok(await a.locator('.card[data-id]').count() === N, 'single-file build starts');
 
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   console.log('\n' + passed + ' browser checks passed'); await browser.close(); server.close();

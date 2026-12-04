@@ -1,27 +1,28 @@
 (() => {
-const { BELIEFS, QUOTES, OLD } = Library;
-const NAME = Object.fromEntries(BELIEFS.map(b => [b.id, b.name]));
-Object.assign(NAME, { yours: 'Written by you', classic: 'Classic' });
-const COLOR = Object.fromEntries(BELIEFS.map(b => [b.id, b.color]));
-const ALL = [...QUOTES, ...OLD];
-ALL.forEach(q => q.beliefName = NAME[q.belief]);
-const BY_ID = new Map(ALL.map(q => [q.id, q]));
+const THEME_COLOR = { Hope: '#245a66', Patience: '#2d4a73', 'Trust in Allah': '#0f4a43', Effort: '#80391a', Gratitude: '#6e4a12', Knowledge: '#5a2a63', Character: '#7a2e22', Kindness: '#2c5236', 'Time & purpose': '#3d4654', yours: '#6a4310' };
+const themeColor = q => THEME_COLOR[q.theme] || '#0f4a43';
+const tagName = q => q.theme === 'yours' ? 'Written by you' : q.theme;
+let DATA, QUOTES, THEMES, BY_ID;
+function useData(d) { DATA = d; QUOTES = d.quotes; THEMES = d.themes; BY_ID = new Map(QUOTES.map(q => [q.id, q])); }
+useData(Core.validateData(QuotesData));
 const native = () => (window.Native && window.Native.isNative) ? window.Native : null;
 
 const $ = s => document.querySelector(s);
 const feed = $('#feed'), searchBox = $('#search');
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 
-const fresh = () => ({ seed: Math.floor(Math.random() * 1e9), beliefs: [], saved: {}, written: {}, streak: null, aff: { day: '', w: {} }, settings: { size: '1', remind: false, remindAt: '08:00', voice: false } });
+const fresh = () => ({ seed: Math.floor(Math.random() * 1e9), theme: '', saved: {}, written: {}, streak: null, aff: { day: '', w: {} }, settings: { size: '1', remind: false, remindAt: '08:00', voice: false } });
 const freshPos = () => ({ tab: 'fy', day: '', ids: {}, at: 0 });
 let st = fresh(), pos = freshPos();
 let rounds = 1, auto = false, elapsed = 0, needed = 0, holding = false, manualPause = false, tickT = null;
 let col = null, downloads = null, tab = 'fy', list = [], index = 0, editing = null, restoring = false, shownDay = '', ready = false;
 const term = { saved: '', written: '' };
 let chip = '';
+const DATAKEY = 'dailyquotes.data', CHECKKEY = 'dailyquotes.checked', REPO = 'AbdurahmanHanifff/Daily-Quotes';
 const KEY = 'dailyquotes.v1';
 
 /* ---------- storage: browser storage always, plus the claude.ai database or native preferences ---------- */
+const lsGet2 = () => { try { return JSON.parse(localStorage.getItem(DATAKEY)); } catch (e) { return null; } };
 const lsGet = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
 function localSave() {
   const s = JSON.stringify({ st, pos });
@@ -38,7 +39,7 @@ function push(id, make) {
     .then(() => { const d = make(); return d ? col.doc(id).set(d) : col.doc(id).delete(); })
     .catch(() => toast("Couldn't sync. Kept on this device only."));
 }
-const pushProfile = () => push('profile', () => JSON.parse(JSON.stringify({ seed: st.seed, saved: st.saved, beliefs: st.beliefs, streak: st.streak, aff: st.aff, settings: st.settings })));
+const pushProfile = () => push('profile', () => JSON.parse(JSON.stringify({ seed: st.seed, saved: st.saved, theme: st.theme, streak: st.streak, aff: st.aff, settings: st.settings })));
 const pushWritten = id => push(id, () => st.written[id] || null);
 let posT;
 function pushPos() { pos.at = Date.now(); localSave(); clearTimeout(posT); posT = setTimeout(flushPos, 900); }
@@ -46,17 +47,17 @@ function flushPos() { if (posT) { clearTimeout(posT); posT = null; push('pos', (
 
 /* ---------- lists ---------- */
 const dayKey = () => String(Core.dayNumber(new Date()));
-const pool = () => Core.poolFor(QUOTES, st.beliefs);
-const mine = () => Object.values(st.written).sort((a, b) => b.created - a.created).map(w => ({ ...w, beliefName: NAME.yours }));
-const find = id => Object.prototype.hasOwnProperty.call(st.written, id) ? { ...st.written[id], beliefName: NAME.yours } : BY_ID.get(id);
+const pool = () => Core.poolFor(QUOTES, st.theme);
+const mine = () => Object.values(st.written).sort((a, b) => b.created - a.created).map(w => ({ ...w }));
+const find = id => Object.prototype.hasOwnProperty.call(st.written, id) ? { ...st.written[id] } : BY_ID.get(id);
 const savedList = () => Object.entries(st.saved).sort((a, b) => b[1] - a[1]).map(e => find(e[0])).filter(Boolean);
 function items() {
   if (tab === 'fy') return Core.feedRounds(pool(), st.seed, Core.dayNumber(new Date()), rounds, affinityNow());
   return Core.search(tab === 'written' ? mine() : savedList(), term[tab], tab === 'saved' ? chip : '');
 }
-/* Which belief systems you save from. Frozen for the day so the feed does not reorder while you scroll. */
+/* Which themes you save from. Frozen for the day so the feed does not reorder while you scroll. */
 function affinityNow() {
-  if (!st.aff || st.aff.day !== dayKey()) { st.aff = { day: dayKey(), w: Core.affinity(Object.keys(st.saved).map(id => (find(id) || {}).belief)) }; pushProfile(); }
+  if (!st.aff || st.aff.day !== dayKey()) { st.aff = { day: dayKey(), w: Core.affinity(Object.keys(st.saved).map(id => (find(id) || {}).theme)) }; pushProfile(); }
   return st.aff.w;
 }
 const filtering = () => tab !== 'fy' && (term[tab] || (tab === 'saved' && chip));
@@ -75,7 +76,7 @@ function toggleSave(id, b) {
   if (tab === 'saved' && !st.saved[id]) render(neighbour()); else counts();
 }
 const neighbour = () => (list[index + 1] || list[index - 1] || {}).id;
-const citation = q => [q.src, q.kind === 'p' ? 'Paraphrase' : ''].filter(Boolean).join(' · ');
+const citation = q => [q.src, q.type === 'hadith' ? q.grade : '', q.narrator && 'Narrated by ' + q.narrator, q.translation && q.translation + ' translation', q.excerpt ? 'excerpt' : ''].filter(Boolean).join(' · ');
 const shareText = q => '“' + q.text + '” — ' + q.by + (citation(q) ? ' (' + citation(q) + ')' : '');
 function copy(q) {
   const fail = () => toast('Copy is blocked here. Select the text to copy it.');
@@ -84,7 +85,7 @@ function copy(q) {
 /* Draw the quote as a 1080×1920 story image. */
 function drawImage(q) {
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 500, 1920); g.addColorStop(0, COLOR[q.belief] || '#6a4310'); g.addColorStop(1, '#10141c');
+  const g = x.createLinearGradient(0, 0, 500, 1920); g.addColorStop(0, themeColor(q)); g.addColorStop(1, '#10141c');
   x.fillStyle = g; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#f6f3ec'; x.textBaseline = 'top';
   const wrap = (text, font) => { x.font = font; const out = []; for (const para of text.split('\n')) { let line = ''; for (let word of para.split(/\s+/)) {
     const t = line ? line + ' ' + word : word; if (x.measureText(t).width <= 880) { line = t; continue; }
@@ -127,10 +128,10 @@ function armed(b, label, again) {
 /* ---------- rendering ---------- */
 function card(q, i) {
   const c = el('section', 'card'); c.dataset.id = q.id;
-  c.style.setProperty('--g', 'linear-gradient(165deg,' + (COLOR[q.belief] || '#6a4310') + ',#10141c 94%)');
+  c.style.setProperty('--g', 'linear-gradient(165deg,' + (themeColor(q)) + ',#10141c 94%)');
   const inner = el('div', 'inner'), isToday = tab === 'fy' && i === 0;
   const per = tab === 'fy' ? pool().length : 0, round = per ? Math.floor(i / per) : 0;
-  inner.append(el('span', 'tag' + (isToday ? ' today' : ''), isToday ? "Today's quote · " + q.beliefName : q.beliefName + (round ? ' · round ' + (round + 1) : '')));
+  inner.append(el('span', 'tag' + (isToday ? ' today' : ''), isToday ? "Today's quote · " + tagName(q) : tagName(q) + (round ? ' · round ' + (round + 1) : '')));
   inner.append(el('blockquote', q.text.length > 120 ? 'long' : '', q.text), el('p', 'by', q.by));
   if (citation(q)) inner.append(el('p', 'src', citation(q)));
   const rail = el('div', 'rail'), s = action('save', 'Save', b => toggleSave(q.id, b)); paintSave(s, q.id);
@@ -151,12 +152,17 @@ function counts() {
   $('#streak').textContent = '🔥 ' + ((st.streak && st.streak.count) || 0);
 }
 function chips() {
-  const box = $('#chips'), present = [...new Set(savedList().map(q => q.belief))];
-  if (!present.includes(chip)) chip = '';
-  box.hidden = tab !== 'saved' || present.length < 2;
-  box.replaceChildren(...['', ...present].map(id => {
-    const b = el('button', null, id ? NAME[id] : 'All'); b.type = 'button'; b.setAttribute('aria-pressed', id === chip);
-    b.onclick = () => { chip = id; render(); }; return b;
+  const box = $('#chips'), fy = tab === 'fy', opts = fy ? THEMES : tab === 'saved' ? [...new Set(savedList().map(q => q.theme))] : [];
+  if (fy) { if (st.theme && !THEMES.includes(st.theme)) st.theme = ''; } else if (!opts.includes(chip)) chip = '';
+  const cur = fy ? st.theme : chip;
+  box.hidden = !opts.length || (!fy && opts.length < 2);
+  box.replaceChildren(...['', ...opts].map(id => {
+    const b = el('button', null, id ? (id === 'yours' ? 'Written by you' : id) : 'All'); b.type = 'button'; b.setAttribute('aria-pressed', id === cur);
+    b.onclick = () => {
+      if (!fy) { chip = id; render(); return; }
+      if (id === st.theme) return;
+      st.theme = id; pos.day = ''; pos.fi = 0; delete pos.ids.fy; st.aff = { day: '', w: {} }; pushProfile(); render(); pushPos(); remind();
+    }; return b;
   }));
 }
 function status() { $('#count').textContent = !list.length ? '' : tab === 'fy' ? 'Quote ' + (index + 1) : (index + 1) + ' of ' + list.length; $('#prev').disabled = index <= 0; $('#next').disabled = tab !== 'fy' && index >= list.length - 1; }
@@ -198,28 +204,6 @@ function activate() { feed.querySelectorAll('.card.active').forEach(c => c.class
 function onIndex(i) { index = i; status(); activate(); extendFeed(); remember(); autoReset(); }
 function go(t) { tab = t; pos.tab = t; if (t === 'fy') pos.fi = 0; render(); pushPos(); }
 
-/* ---------- belief picker ---------- */
-let picked = new Set();
-function paintPicker() {
-  document.querySelectorAll('#beliefs button').forEach(b => { const on = picked.has(b.dataset.id); b.setAttribute('aria-pressed', on); b.querySelector('b').textContent = on ? '✓' : ''; });
-  $('#pickDone').disabled = !picked.size; $('#all').textContent = picked.size === BELIEFS.length ? 'Clear all' : 'Select all';
-}
-$('#beliefs').append(...BELIEFS.map(b => {
-  const btn = el('button'); btn.type = 'button'; btn.dataset.id = b.id; btn.style.setProperty('--c', b.color); btn.append(el('span', null, b.name), el('b'));
-  btn.onclick = () => { picked.has(b.id) ? picked.delete(b.id) : picked.add(b.id); paintPicker(); }; return btn;
-}));
-function openPicker() {
-  picked = new Set(st.beliefs); paintPicker(); $('#pickCancel').hidden = !st.beliefs.length;
-  $('#pickDone').textContent = st.beliefs.length ? 'Save choices' : 'Start reading'; $('#settings').hidden = true; $('#picker').hidden = false;
-}
-$('#all').onclick = () => { picked = new Set(picked.size === BELIEFS.length ? [] : BELIEFS.map(b => b.id)); paintPicker(); };
-$('#pickCancel').onclick = () => $('#picker').hidden = true;
-$('#pickDone').onclick = () => {
-  const changed = BELIEFS.filter(b => picked.has(b.id)).map(b => b.id), same = changed.join() === st.beliefs.join();
-  st.beliefs = changed; $('#picker').hidden = true; if (same) return;
-  pos.day = ''; pos.fi = 0; delete pos.ids.fy; st.aff = { day: '', w: {} }; tab = 'fy'; pushProfile(); render(); remind();
-};
-
 /* ---------- write ---------- */
 let draft = { text: '', by: '' };
 function openSheet(id) {
@@ -233,7 +217,7 @@ $('#form').onsubmit = e => {
   e.preventDefault(); const text = $('#qText').value.trim();
   if (!text) { $('#err').textContent = 'Type your quote first.'; $('#err').hidden = false; return; }
   const id = editing || 'w_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  st.written[id] = { id, text, by: $('#qBy').value.trim() || 'You', belief: 'yours', src: '', created: (st.written[id] && st.written[id].created) || Date.now() };
+  st.written[id] = { id, text, by: $('#qBy').value.trim() || 'You', theme: 'yours', src: '', created: (st.written[id] && st.written[id].created) || Date.now() };
   pushWritten(id); if (!editing) draft = { text: '', by: '' }; $('#sheet').hidden = true; term.written = '';
   if (editing && tab === 'saved') render(id); else { tab = 'written'; pos.tab = tab; render(id); pushPos(); }
   toast(editing ? 'Changes saved' : 'Quote added');
@@ -243,7 +227,7 @@ $('#form').onsubmit = e => {
 const applySize = () => document.documentElement.style.setProperty('--scale', st.settings.size);
 /* Schedule the next 30 daily quotes. Re-run on every open so the queue stays full. */
 async function remind() {
-  const n = native(); if (!n || !st.beliefs.length) return;
+  const n = native(); if (!n) return;
   const items = [];
   if (st.settings.remind) {
     const [h, m] = st.settings.remindAt.split(':').map(Number);
@@ -251,7 +235,7 @@ async function remind() {
       const at = new Date(); at.setDate(at.getDate() + i); at.setHours(h, m, 0, 0);
       if (at <= new Date()) continue;
       const q = Core.forYou(pool(), st.seed, Core.dayNumber(at))[0];
-      items.push({ id: 1000 + i, title: "Today's quote", body: '“' + q.text + '” — ' + q.by + (q.kind === 'p' ? ' (paraphrase)' : ''), at });
+      items.push({ id: 1000 + i, title: "Today's quote", body: '“' + q.text + '” — ' + q.by + ' (' + q.src + ')', at });
     }
   }
   try {
@@ -261,24 +245,51 @@ async function remind() {
   } catch (e) { toast("Couldn't set the reminder."); }
 }
 function openSettings() {
-  $('#chosen').textContent = st.beliefs.length + ' of ' + BELIEFS.length; $('#size').value = st.settings.size;
+  $('#size').value = st.settings.size;
   $('#reminderRow').hidden = !native(); $('#remindNote').hidden = !!native();
   $('#voiceRow').hidden = !window.speechSynthesis; $('#voice').checked = !!st.settings.voice;
-  $('#update').hidden = !native(); const B = window.BUILD || {}; $('#version').textContent = 'Version ' + (B.version || '') + (B.number ? ' (build ' + B.number + ')' : '');
+  paintLibrary(); const B = window.BUILD || {}; $('#version').textContent = 'Version ' + (B.version || '') + (B.number ? ' (build ' + B.number + ')' : '');
   $('#remind').checked = st.settings.remind; $('#remindAt').value = st.settings.remindAt; $('#settings').hidden = false;
 }
-$('#menu').onclick = openSettings; $('#close').onclick = () => $('#settings').hidden = true; $('#editBeliefs').onclick = openPicker;
+$('#menu').onclick = openSettings; $('#close').onclick = () => $('#settings').hidden = true;
 $('#size').onchange = e => { st.settings.size = e.target.value; applySize(); pushProfile(); render((list[index] || {}).id); };
 $('#voice').onchange = e => { st.settings.voice = e.target.checked; pushProfile(); };
-const APK_URL = 'https://github.com/AbdurahmanHanifff/Daily-Quotes/releases/latest/download/Daily-Quotes.apk';
+/* ---------- updates sent straight to the app ---------- */
+const APK_URL = 'https://github.com/' + REPO + '/releases/latest/download/Daily-Quotes.apk';
+const DATA_URL = 'https://raw.githubusercontent.com/' + REPO + '/main/data/quotes.json';
+const paintLibrary = () => { $('#library').textContent = QUOTES.length + ' quotes · library of ' + String(DATA.rev).replace(/^(\d{4})(\d{2})(\d{2}).*/, '$1-$2-$3'); };
+/* New quotes: fetched, checked, cached. A manual check shows them at once; the daily check waits for the next launch so today's feed does not change under you. */
+async function fetchQuotes(now) {
+  const r = await timeout(fetch(DATA_URL, { cache: 'no-cache' }), 10000); if (!r.ok) throw new Error('bad');
+  const d = Core.validateData(await r.json()); if (d.rev <= DATA.rev) return 0;
+  const added = d.quotes.filter(q => !BY_ID.has(q.id)).length, s = JSON.stringify(d);
+  try { localStorage.setItem(DATAKEY, s); } catch (e) {}
+  if (native()) native().set(DATAKEY, s).catch(() => {});
+  if (now) { useData(d); render((list[index] || {}).id); paintLibrary(); }
+  return Math.max(added, 1);
+}
+async function latestBuild() {
+  const r = await timeout(fetch('https://api.github.com/repos/' + REPO + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' } }), 10000);
+  if (!r.ok) throw new Error('bad'); const m = /\.(\d+)$/.exec((await r.json()).tag_name || ''); return m ? +m[1] : 0;
+}
+const showUpdate = () => { $('#upd').hidden = false; };
+$('#updX').onclick = () => $('#upd').hidden = true;
+$('#updGo').onclick = () => { $('#upd').hidden = true; toast('Downloading. Open the file when it finishes to install the update.'); native().openUrl(APK_URL); };
 $('#update').onclick = async () => {
-  const mine = (window.BUILD || {}).number || 0;
-  try {
-    const r = await timeout(fetch('https://api.github.com/repos/AbdurahmanHanifff/Daily-Quotes/releases/latest', { headers: { Accept: 'application/vnd.github+json' } }), 10000);
-    if (!r.ok) throw new Error('bad'); const j = await r.json(), m = /\.(\d+)$/.exec(j.tag_name || ''), latest = m ? +m[1] : 0;
-    if (latest > mine) { toast('Update ' + j.tag_name + ' found. Opening the download. Open the file to install it.'); native().openUrl(APK_URL); } else toast('You have the latest version.');
-  } catch (e) { toast("Couldn't check for updates. Try again when you have internet."); }
+  toast('Checking…'); const out = [];
+  try { const n = await fetchQuotes(true); out.push(n ? n + ' new quotes added.' : 'Quotes are up to date.'); } catch (e) { out.push("Couldn't reach the quote library."); }
+  if (native()) { try { if (await latestBuild() > ((window.BUILD || {}).number || 0)) { showUpdate(); out.push('A new app version is ready.'); } else out.push('The app is up to date.'); } catch (e) { out.push("Couldn't check the app version."); } }
+  toast(out.join(' '));
 };
+/* Once a day, quietly. */
+async function dailyCheck() {
+  if (window.claude && window.claude.use) return;
+  let last = 0; try { last = +localStorage.getItem(CHECKKEY) || 0; } catch (e) {}
+  if (Date.now() - last < 20 * 36e5) return;
+  try { localStorage.setItem(CHECKKEY, String(Date.now())); } catch (e) {}
+  try { await fetchQuotes(false); } catch (e) {}
+  if (native()) { try { if (await latestBuild() > ((window.BUILD || {}).number || 0)) showUpdate(); } catch (e) {} }
+}
 $('#remind').onchange = e => { st.settings.remind = e.target.checked; pushProfile(); remind(); };
 $('#remindAt').onchange = e => { if (e.target.value) { st.settings.remindAt = e.target.value; pushProfile(); remind(); } };
 $('#export').onclick = () => deliver('quote-backup.json', new Blob([JSON.stringify({ app: 'daily-quote-feed', saved: st.saved, written: st.written }, null, 1)], { type: 'application/json' }), 'Quote backup');
@@ -300,7 +311,7 @@ $('#erase').onclick = async e => {
   st = fresh(); st.seed = keepSeed; pos = freshPos(); tab = 'fy'; chip = ''; term.saved = term.written = ''; draft = { text: '', by: '' };
   ids.forEach(pushWritten); pushProfile(); pushPos(); applySize();
   const n = native(); if (n) n.schedule([]).catch(() => {});
-  $('#settings').hidden = true; render(); openPicker();
+  $('#settings').hidden = true; render(); remind();
 };
 $('#streak').onclick = () => toast(((st.streak && st.streak.count) || 0) + '-day streak. Best: ' + ((st.streak && st.streak.best) || 0) + '.');
 
@@ -328,7 +339,7 @@ feed.addEventListener('pointerdown', () => holding = true);
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => feed.addEventListener(t, () => holding = false));
 
 /* ---------- autoplay ---------- */
-const overlayOpen = () => !$('#sheet').hidden || !$('#picker').hidden || !$('#settings').hidden;
+const overlayOpen = () => !$('#sheet').hidden || !$('#settings').hidden;
 const voiceOn = () => !!(st.settings.voice && window.speechSynthesis);
 const bar = () => $('#bar i');
 function speak(q) {
@@ -365,13 +376,12 @@ $('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1);
 addEventListener('resize', () => { restoring = true; feed.scrollTop = index * feed.clientHeight; requestAnimationFrame(() => restoring = false); });
 function closeTop() {
   if (!$('#sheet').hidden) { closeSheet(); return true; }
-  if (!$('#picker').hidden) { if (st.beliefs.length) { $('#picker').hidden = true; return true; } return false; }
   if (!$('#settings').hidden) { $('#settings').hidden = true; return true; }
   return false;
 }
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeTop(); return; }
-  if (!$('#sheet').hidden || !$('#picker').hidden || !$('#settings').hidden || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (!$('#sheet').hidden || !$('#settings').hidden || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (e.key === 'ArrowDown') { e.preventDefault(); step(1); } if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
 });
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => { if (b.dataset.tab !== tab) go(b.dataset.tab); else if (list.length) feed.scrollTop = 0; });
@@ -403,22 +413,26 @@ function adopt(data) {
 async function boot() {
   let local = lsGet();
   if (native()) { try { const s = await native().get(KEY); if (s) local = JSON.parse(s); } catch (e) {} }
+  try {
+    let c = lsGet2(); if (native()) { try { const v = await native().get(DATAKEY); if (v) c = JSON.parse(v); } catch (e) {} }
+    if (c && c.rev > DATA.rev) useData(Core.validateData(c));
+  } catch (e) {}
   adopt(local);
   let cloud = null; const inClaude = !!(window.claude && window.claude.use);
   if (inClaude) { try { cloud = await timeout(loadCloud(), 12000); } catch (e) {} }
   if (cloud) {
     col = cloud.c; const docs = {}; cloud.docs.forEach(d => docs[d.id] = JSON.parse(JSON.stringify(d.data())));
     if (docs.profile) {
-      const written = {}; for (const k in docs) if (k.startsWith('w_')) written[k] = { ...docs[k], belief: 'yours', src: '' };
+      const written = {}; for (const k in docs) if (k.startsWith('w_')) written[k] = { ...docs[k], theme: 'yours', src: '' };
       const newer = docs.pos && (!local || docs.pos.at >= ((local.pos || {}).at || 0));
       adopt({ st: { ...docs.profile, written }, pos: newer ? docs.pos : pos });
     } else { pushProfile(); Object.keys(st.written).forEach(pushWritten); }
   }
-  st.beliefs = (st.beliefs || []).filter(id => COLOR[id]);
-  Object.values(st.written).forEach(w => { w.belief = 'yours'; w.src = ''; });
+  delete st.beliefs; if (!THEMES.includes(st.theme)) st.theme = '';
+  Object.values(st.written).forEach(w => { w.theme = 'yours'; delete w.belief; w.src = ''; });
   tab = ['fy', 'saved', 'written'].includes(pos.tab) && pos.day === dayKey() ? pos.tab : 'fy';
   ready = true; applySize(); touchStreak(); render();
-  if (!st.beliefs.length) openPicker(); else remind();
+  remind(); dailyCheck();
   if (inClaude && !cloud) toast('Saving on this device only');
   if (native()) native().onBack(closeTop, flushPos);
 }

@@ -4,7 +4,8 @@ const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const out = (f, d) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), d); };
 const css = read('src/styles.css'), body = read('src/body.html');
-const js = ['src/quotes.js', 'src/core.js', 'src/app.js'].map(read).join('\n');
+const quoteData = JSON.parse(read('data/quotes.json'));
+const js = ['const QuotesData = ' + JSON.stringify(quoteData) + ';', read('src/core.js'), read('src/app.js')].join('\n');
 const fonts = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500&display=swap">';
 
 out('dist/claude-artifact.html', `<title>Daily Quote Feed</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n${fonts}\n<style>\n${css}</style>\n${body}<script>\n${js}</script>\n`);
@@ -33,7 +34,7 @@ const pkg = JSON.parse(read('package.json')), BUILD = { version: pkg.version.spl
 const index = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; object-src 'none'; base-uri 'none'">
 <title>Daily Quote Feed</title>
 <meta name="theme-color" content="#10141c">
 <meta name="apple-mobile-web-app-capable" content="yes">
